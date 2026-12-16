@@ -362,14 +362,39 @@ function initAdmin(){
   }
   $("#f-city").innerHTML = Object.keys(CITY_REGION).map(c => `<option>${c}</option>`).join("");
 
-  // 示範登入閘門
-  const entered = (() => { try { return sessionStorage.getItem("formosa-admin-demo-entered") === "1"; } catch (e) { return false; } })();
+  // 管理員登入：帳號密碼正確才能進入（密碼以 SHA-256 雜湊比對，不存明文）
+  const ADMIN_HASH = "32f7428ad64b08c03af9812b38764b9b06030c766c9098d967f23ba48dfccad4";
+  const entered = (() => { try { return sessionStorage.getItem("formosa-admin-logged-in") === "1"; } catch (e) { return false; } })();
   if (entered) { $("#admin-gate").hidden = true; $("#admin-app").hidden = false; }
-  $("#gate-form").addEventListener("submit", (e) => {
+  $("#gate-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { sessionStorage.setItem("formosa-admin-demo-entered", "1"); } catch (err) {}
+    const user = $("#gate-user").value.trim();
+    const pass = $("#gate-pass").value;
+    let hash = "";
+    try {
+      const data = new TextEncoder().encode("formosa-admin-v1:" + user + ":" + pass);
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+    } catch (err) { hash = ""; }
+    if (hash !== ADMIN_HASH) {
+      $("#gate-msg").textContent = "帳號或密碼錯誤，請重新輸入。";
+      $("#gate-pass").value = "";
+      $("#gate-pass").focus();
+      return;
+    }
+    $("#gate-msg").textContent = "";
+    try {
+      sessionStorage.removeItem("formosa-admin-demo-entered");
+      sessionStorage.setItem("formosa-admin-logged-in", "1");
+    } catch (err) {}
     $("#admin-gate").hidden = true; $("#admin-app").hidden = false;
-    toast("已進入示範後台（非真正驗證）"); renderAll();
+    toast("登入成功，已進入後台"); renderAll();
+  });
+  $("#btn-logout").addEventListener("click", () => {
+    try { sessionStorage.removeItem("formosa-admin-logged-in"); } catch (e) {}
+    $("#admin-app").hidden = true; $("#admin-gate").hidden = false;
+    $("#gate-pass").value = "";
+    toast("已登出後台");
   });
 
   $("#admin-clear-filters").addEventListener("click", () => {

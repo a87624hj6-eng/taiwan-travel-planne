@@ -34,18 +34,19 @@
     <span id="backend-status">目前用戶資料只存在這台瀏覽器的 localStorage（含植入的示範用戶），不會上傳伺服器，換裝置看不到。正式營運請依 README 串接 Supabase（Auth＋資料表＋RLS）。</span>
   </div>
 
-  <!-- 示範登入閘門（非真正驗證） -->
+  <!-- 管理員登入 -->
   <section id="admin-gate" class="dash-card admin-gate" aria-labelledby="gate-title">
-    <h3 id="gate-title">管理員登入（示範）</h3>
-    <p class="dash-note">此為示範閘門，沒有真正的帳號驗證，任何人都能進入；正式版將由 Supabase Auth 管理管理員登入與權限。</p>
+    <h3 id="gate-title">管理員登入</h3>
+    <p class="dash-note">請輸入正確的管理員帳號與密碼才能進入後台。</p>
     <form id="gate-form">
-      <label>管理員帳號（示範，任意輸入）
-        <input type="text" id="gate-user" autocomplete="username" placeholder="admin">
+      <label>管理員帳號
+        <input type="text" id="gate-user" autocomplete="username" required placeholder="請輸入帳號">
       </label>
-      <label>密碼（示範，任意輸入，勿填真密碼）
-        <input type="password" id="gate-pass" autocomplete="current-password" placeholder="••••••">
+      <label>密碼
+        <input type="password" id="gate-pass" autocomplete="current-password" required placeholder="請輸入密碼">
       </label>
-      <button type="submit" class="btn btn-primary">進入示範後台</button>
+      <button type="submit" class="btn btn-primary">登入後台</button>
+      <p class="admin-form-msg" id="gate-msg" aria-live="polite"></p>
     </form>
   </section>
 
@@ -55,6 +56,7 @@
       <span class="dash-filterbar-label">交叉篩選</span>
       <div class="dash-active-filters" id="admin-active-filters"><span class="dash-none">未套用篩選（顯示全部用戶）</span></div>
       <button type="button" class="btn btn-outline btn-small" id="admin-clear-filters">清除全部篩選</button>
+      <button type="button" class="btn btn-outline btn-small" id="btn-logout">登出</button>
     </div>
 
     <!-- KPI -->
