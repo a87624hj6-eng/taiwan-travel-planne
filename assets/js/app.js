@@ -84,18 +84,13 @@ toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
 /* ---------- Explore ---------- */
+function costMid(a) { return (a.costLow + a.costHigh) / 2; }
 function budgetBucket(a) {
-const mid = (a.costLow + a.costHigh) / 2;
-return mid <= 500? "low": mid <= 1200? "mid": "high";
+const mid = costMid(a);
+return mid < 500? "lt500": mid < 1000? "500-1000": mid < 2000? "1000-2000": "gt2000";
 }
 function renderCards() {
-const kw = $("#f-keyword").value.trim().toLowerCase();
-const region = $("#f-region").value, theme = $("#f-theme").value, budget = $("#f-budget").value;
-const list = ATTRACTIONS.filter(a =>
-(!region || a.region === region) &&
-(!theme || a.themes.includes(theme)) &&
-(!budget || budgetBucket(a) === budget) &&
-(!kw || (a.name + a.city + a.region + a.themes.join("") + a.desc).toLowerCase().includes(kw)));
+const list = filteredAttractions();
 $("#result-count").textContent = "共 " + list.length + " 個景點";
 $("#no-result").hidden = list.length > 0;
 $("#cards").innerHTML = list.map(a => `
@@ -115,6 +110,7 @@ $("#cards").innerHTML = list.map(a => `
 <button type="button" class="btn btn-primary" data-add="${a.id}" aria-label="把${a.name}加入行程">＋ 加入行程</button>
 </div>
 </article>`).join("");
+renderDashboard();
 }
 function renderTargetDayOptions() {
 const sel = $("#f-target-day"), prev = sel.value;
@@ -195,6 +191,7 @@ $("#sum-count").textContent = totalCount + " 個";
 $("#sum-hours").textContent = fmtHours(totalHours);
 $("#sum-cost").textContent = totalCount? money(totalLow) + "–" + totalHigh.toLocaleString("zh-TW"): "NT$0";
 $("#planner-empty").hidden = totalCount > 0;
+renderTripAnalysis();
 }
 $("#day-picker").addEventListener("click", (e) => {
 const btn = e.target.closest("[data-days]");
@@ -303,6 +300,241 @@ try { localStorage.setItem("formosa-trip-newsletter", email);} catch (err) {}
 msg.textContent = "訂閱成功（示範）！已記錄 " + email + "，正式上線時請串接電子報服務。";
 e.target.reset();
 });
+
+
+/* ---------- 資料儀表板：交叉篩選（與探索區共用同一篩選狀態） ---------- */
+const REGIONS = ["北部", "中部", "南部", "東部", "離島"];
+const THEMES = ["自然", "文化古蹟", "美食夜市", "海岸離島", "溫泉"];
+const REGION_COLORS = {"北部": "#14665a", "中部": "#d9a441", "南部": "#b5452f", "東部": "#2e7d9b", "離島": "#7a5a8c"};
+const BUDGET_LABELS = {"lt500": "NT$500 以下", "500-1000": "NT$500–999", "1000-2000": "NT$1,000–1,999", "gt2000": "NT$2,000 以上"};
+let tableSort = {key: "name", dir: 1};
+
+function getFilters() {
+return {
+keyword: $("#f-keyword").value.trim().toLowerCase(),
+region: $("#f-region").value,
+theme: $("#f-theme").value,
+budget: $("#f-budget").value
+};
+}
+function matchesFilters(a, f, exclude) {
+exclude = exclude || [];
+return (exclude.includes("region") || !f.region || a.region === f.region) &&
+(exclude.includes("theme") || !f.theme || a.themes.includes(f.theme)) &&
+(exclude.includes("budget") || !f.budget || budgetBucket(a) === f.budget) &&
+(exclude.includes("keyword") || !f.keyword ||
+(a.name + a.city + a.region + a.themes.join("") + a.desc).toLowerCase().includes(f.keyword));
+}
+function filteredAttractions(exclude) {
+const f = getFilters();
+return ATTRACTIONS.filter(a => matchesFilters(a, f, exclude));
+}
+function setFilter(dim, value) {
+const el = {region: "#f-region", theme: "#f-theme", budget: "#f-budget", keyword: "#f-keyword"}[dim];
+if (el) $(el).value = value;
+renderCards();
+}
+function toggleFilter(dim, value) {
+const f = getFilters();
+setFilter(dim, f[dim] === value? "": value);
+}
+
+function barChartHTML(items, dim, activeValue) {
+const max = Math.max(1, ...items.map(i => i.value));
+return `<div class="bar-chart">` + items.map(i => `
+<button type="button" class="bar-row${activeValue === i.key? " active": ""}" data-cross-dim="${dim}" data-cross-value="${i.key}"
+aria-pressed="${activeValue === i.key}" aria-label="篩選${i.label}，共 ${i.value} 個景點${activeValue === i.key? "（目前已套用，再點取消）": ""}">
+<span class="bar-label">${i.label}</span>
+<span class="bar-track"><span class="bar-fill" style="width:${Math.round(i.value / max * 100)}%;background:${i.color}"></span></span>
+<span class="bar-value">${i.value}</span>
+</button>`).join("") + `</div>`;
+}
+
+function renderDashboard() {
+const f = getFilters();
+const list = filteredAttractions();
+
+/* 目前篩選 chips */
+const chips = [];
+if (f.keyword) chips.push({dim: "keyword", label: "關鍵字：" + $("#f-keyword").value.trim()});
+if (f.region) chips.push({dim: "region", label: "地區：" + f.region});
+if (f.theme) chips.push({dim: "theme", label: "主題：" + f.theme});
+if (f.budget) chips.push({dim: "budget", label: "預算：" + BUDGET_LABELS[f.budget]});
+$("#dash-active-filters").innerHTML = chips.length?
+chips.map(c => `<button type="button" class="filter-chip" data-clear-dim="${c.dim}" aria-label="移除篩選 ${c.label}">${c.label} ✕</button>`).join("") :
+`<span class="dash-none">無（顯示全部 24 個景點）</span>`;
+
+/* KPI */
+const cities = new Set(list.map(a => a.city));
+const avgHours = list.length? list.reduce((s, a) => s + a.hours, 0) / list.length: 0;
+const avgCost = list.length? list.reduce((s, a) => s + costMid(a), 0) / list.length: 0;
+$("#kpi-count").textContent = list.length + " 個";
+$("#kpi-count-sub").textContent = "共 24 個景點" + (chips.length? "・已套用篩選": "");
+$("#kpi-cities").textContent = cities.size + " 個";
+$("#kpi-hours").textContent = list.length? fmtHours(Math.round(avgHours * 10) / 10): "–";
+$("#kpi-cost").textContent = list.length? money(Math.round(avgCost)): "–";
+
+/* 地區長條（排除地區自身維度） */
+const byRegionBase = filteredAttractions(["region"]);
+$("#chart-region").innerHTML = barChartHTML(
+REGIONS.map(r => ({key: r, label: r, value: byRegionBase.filter(a => a.region === r).length, color: REGION_COLORS[r]})),
+"region", f.region);
+
+/* 主題長條（排除主題自身維度） */
+const byThemeBase = filteredAttractions(["theme"]);
+$("#chart-theme").innerHTML = barChartHTML(
+THEMES.map(t => ({key: t, label: t, value: byThemeBase.filter(a => a.themes.includes(t)).length, color: "#14665a"})),
+"theme", f.theme);
+
+/* 花費級距（排除預算自身維度） */
+const byBudgetBase = filteredAttractions(["budget"]);
+$("#chart-cost").innerHTML = barChartHTML(
+Object.keys(BUDGET_LABELS).map(k => ({key: k, label: BUDGET_LABELS[k], value: byBudgetBase.filter(a => budgetBucket(a) === k).length, color: "#b5452f"})),
+"budget", f.budget);
+
+/* 地區 × 主題矩陣（排除地區與主題兩維度） */
+const matrixBase = filteredAttractions(["region", "theme"]);
+const cellCount = (r, t) => matrixBase.filter(a => a.region === r && a.themes.includes(t)).length;
+const maxCell = Math.max(1, ...REGIONS.flatMap(r => THEMES.map(t => cellCount(r, t))));
+$("#chart-matrix").innerHTML = `<table class="matrix-table" aria-label="地區與主題交叉矩陣，格子為景點數">
+<thead><tr><th scope="col">地區＼主題</th>${THEMES.map(t => `<th scope="col">${t}</th>`).join("")}<th scope="col">小計</th></tr></thead>
+<tbody>${REGIONS.map(r => `<tr><th scope="row"><span class="legend-dot" style="background:${REGION_COLORS[r]}"></span>${r}</th>` +
+THEMES.map(t => { const n = cellCount(r, t); const active = f.region === r && f.theme === t;
+return `<td><button type="button" class="matrix-cell${active? " active": ""}" data-matrix-region="${r}" data-matrix-theme="${t}"
+aria-pressed="${active}" aria-label="篩選${r}的${t}景點，共 ${n} 個" style="background:rgba(20,102,90,${(0.06 + n / maxCell * 0.72).toFixed(2)});color:${n / maxCell > 0.55? "#fff": "#21302c"}">${n}</button></td>`;}).join("") +
+`<td class="matrix-total">${matrixBase.filter(a => a.region === r).length}</td></tr>`).join("")}
+</tbody></table>`;
+
+/* 散佈圖：停留時間 vs 花費中間值（套用全部篩選） */
+renderScatter(list, f);
+
+/* 資料表 */
+renderDataTable(list);
+
+/* 行程分析 */
+renderTripAnalysis();
+}
+
+function renderScatter(list, f) {
+const Wd = 660, Ht = 360, padL = 58, padR = 16, padT = 14, padB = 44;
+const xMax = 8.5, yMax = 2600;
+const X = h => padL + h / xMax * (Wd - padL - padR);
+const Y = c => Ht - padB - c / yMax * (Ht - padT - padB);
+let svg = `<svg class="scatter-svg" viewBox="0 0 ${Wd} ${Ht}" role="group" aria-label="散佈圖：橫軸停留時間（小時），縱軸預估花費中間值（新台幣），共 ${list.length} 個景點，詳細數值見下方資料表">`;
+for (let c = 0; c <= 2500; c += 500)
+svg += `<line x1="${padL}" y1="${Y(c)}" x2="${Wd - padR}" y2="${Y(c)}" class="scatter-grid"/><text x="${padL - 8}" y="${Y(c) + 4}" class="scatter-axis" text-anchor="end">${c.toLocaleString("zh-TW")}</text>`;
+for (let h = 0; h <= 8; h += 2)
+svg += `<line x1="${X(h)}" y1="${padT}" x2="${X(h)}" y2="${Ht - padB}" class="scatter-grid"/><text x="${X(h)}" y="${Ht - padB + 20}" class="scatter-axis" text-anchor="middle">${h}</text>`;
+svg += `<text x="${(padL + Wd - padR) / 2}" y="${Ht - 4}" class="scatter-axis-title" text-anchor="middle">建議停留時間（小時）</text>`;
+svg += `<text x="14" y="${Ht / 2}" class="scatter-axis-title" text-anchor="middle" transform="rotate(-90 14 ${Ht / 2})">預估花費中間值（NT$）</text>`;
+svg += list.map(a => `<circle class="scatter-point" cx="${X(a.hours).toFixed(1)}" cy="${Y(costMid(a)).toFixed(1)}" r="8"
+fill="${REGION_COLORS[a.region]}" data-scatter-id="${a.id}" tabindex="0" role="button"
+aria-label="${a.name}，${a.region}，停留約 ${fmtHours(a.hours)}，預估花費 ${money(a.costLow)}–${a.costHigh.toLocaleString("zh-TW")}。點選篩選${a.region}"><title>${a.name}（${a.region}）約 ${fmtHours(a.hours)}・${money(a.costLow)}–${a.costHigh.toLocaleString("zh-TW")}</title></circle>`).join("");
+svg += `</svg>`;
+$("#chart-scatter").innerHTML = list.length? svg: `<p class="no-result">目前篩選下沒有景點可顯示。</p>`;
+$("#scatter-legend").innerHTML = REGIONS.map(r =>
+`<button type="button" class="legend-item${f.region === r? " active": ""}" data-cross-dim="region" data-cross-value="${r}" aria-pressed="${f.region === r}" aria-label="篩選${r}"><span class="legend-dot" style="background:${REGION_COLORS[r]}"></span>${r}</button>`).join("");
+}
+
+const TABLE_COLS = [
+{key: "name", label: "景點"}, {key: "region", label: "地區"}, {key: "city", label: "縣市"},
+{key: "themes", label: "主題"}, {key: "hours", label: "停留時間"}, {key: "cost", label: "預估花費"}, {key: "season", label: "最佳季節"}
+];
+function renderDataTable(list) {
+$("#dash-table-head").innerHTML = TABLE_COLS.map(c => {
+const sorted = tableSort.key === c.key;
+return `<th scope="col" aria-sort="${sorted? (tableSort.dir === 1? "ascending": "descending"): "none"}">
+<button type="button" class="th-sort" data-sort="${c.key}" aria-label="依${c.label}排序">${c.label}${sorted? (tableSort.dir === 1? " ▲": " ▼"): ""}</button></th>`;
+}).join("");
+const val = (a, k) => k === "cost"? costMid(a): k === "themes"? a.themes.join("、"): a[k];
+const rows = [...list].sort((a, b) => {
+const va = val(a, tableSort.key), vb = val(b, tableSort.key);
+return (typeof va === "number"? va - vb: String(va).localeCompare(String(vb), "zh-Hant")) * tableSort.dir;
+});
+$("#dash-table-body").innerHTML = rows.map(a => `<tr>
+<td><strong>${a.name}</strong></td>
+<td><span class="legend-dot" style="background:${REGION_COLORS[a.region]}"></span>${a.region}</td>
+<td>${a.city}</td><td>${a.themes.join("、")}</td>
+<td>約 ${fmtHours(a.hours)}</td>
+<td>${money(a.costLow)}–${a.costHigh.toLocaleString("zh-TW")}</td>
+<td>${a.season}</td></tr>`).join("");
+$("#dash-table-empty").hidden = rows.length > 0;
+}
+
+function renderTripAnalysis() {
+const el = $("#trip-analysis");
+if (!el) return;
+const allIds = state.itinerary.flat();
+const totalLow = allIds.reduce((s, id) => s + byId[id].costLow, 0);
+const totalHigh = allIds.reduce((s, id) => s + byId[id].costHigh, 0);
+$("#kpi-trip-count").textContent = allIds.length + " 個景點";
+$("#kpi-trip-cost").textContent = allIds.length?
+state.days + " 天・預估 " + money(totalLow) + "–" + totalHigh.toLocaleString("zh-TW"): "尚未安排景點";
+if (!allIds.length) {
+el.innerHTML = `<p class="no-result">行程還是空的——在景點探索或下方規劃器加入景點後，這裡會顯示每日時間、花費與地區組成分析。</p>`;
+return;
+}
+const dayStats = state.itinerary.map(ids => ({
+hours: ids.reduce((s, id) => s + byId[id].hours, 0),
+cost: ids.reduce((s, id) => s + costMid(byId[id]), 0),
+count: ids.length
+}));
+const maxHours = Math.max(1, ...dayStats.map(d => d.hours));
+const maxCost = Math.max(1, ...dayStats.map(d => d.cost));
+const regionCounts = REGIONS.map(r => ({region: r, n: allIds.filter(id => byId[id].region === r).length})).filter(x => x.n > 0);
+el.innerHTML = `
+<div class="trip-days">${dayStats.map((d, i) => `
+<div class="trip-day">
+<strong>第 ${i + 1} 天</strong><span>${d.count} 個景點</span>
+<div class="trip-bar-row"><span>停留</span><span class="bar-track"><span class="bar-fill" style="width:${Math.round(d.hours / maxHours * 100)}%;background:#14665a"></span></span><span>${fmtHours(d.hours)}</span></div>
+<div class="trip-bar-row"><span>花費</span><span class="bar-track"><span class="bar-fill" style="width:${Math.round(d.cost / maxCost * 100)}%;background:#b5452f"></span></span><span>${money(Math.round(d.cost))}</span></div>
+</div>`).join("")}</div>
+<p class="trip-compose-label">行程地區組成（共 ${allIds.length} 個景點）</p>
+<div class="compose-bar" role="img" aria-label="行程地區組成：${regionCounts.map(x => x.region + " " + x.n + " 個").join("、")}">
+${regionCounts.map(x => `<span style="width:${(x.n / allIds.length * 100).toFixed(1)}%;background:${REGION_COLORS[x.region]}" title="${x.region} ${x.n} 個"></span>`).join("")}
+</div>
+<ul class="compose-legend">${regionCounts.map(x =>
+`<li><span class="legend-dot" style="background:${REGION_COLORS[x.region]}"></span>${x.region} ${x.n} 個（${Math.round(x.n / allIds.length * 100)}%）</li>`).join("")}</ul>`;
+}
+
+/* 儀表板互動：交叉篩選、清除、排序、散佈點 */
+$("#dashboard").addEventListener("click", (e) => {
+const cross = e.target.closest("[data-cross-dim]");
+const cell = e.target.closest("[data-matrix-region]");
+const clear = e.target.closest("[data-clear-dim]");
+const sortBtn = e.target.closest("[data-sort]");
+const point = e.target.closest("[data-scatter-id]");
+if (point) {
+const a = byId[point.dataset.scatterId];
+$("#scatter-detail").textContent = a.name + "（" + a.region + "・" + a.city + "）：停留約 " + fmtHours(a.hours) +
+"，預估花費 " + money(a.costLow) + "–" + a.costHigh.toLocaleString("zh-TW") + "，主題：" + a.themes.join("、") + "。";
+toggleFilter("region", a.region);
+} else if (cell) {
+const f = getFilters(), r = cell.dataset.matrixRegion, t = cell.dataset.matrixTheme;
+const both = f.region === r && f.theme === t;
+$("#f-region").value = both? "": r;
+$("#f-theme").value = both? "": t;
+renderCards();
+} else if (cross) {
+toggleFilter(cross.dataset.crossDim, cross.dataset.crossValue);
+} else if (clear) {
+setFilter(clear.dataset.clearDim, "");
+} else if (sortBtn) {
+const key = sortBtn.dataset.sort;
+if (tableSort.key === key) tableSort.dir *= -1; else tableSort = {key, dir: 1};
+renderDashboard();
+}
+});
+$("#dashboard").addEventListener("keydown", (e) => {
+const point = e.target.closest && e.target.closest("[data-scatter-id]");
+if (point && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); point.dispatchEvent(new Event("click", {bubbles: true})); }
+});
+$("#dash-clear-all").addEventListener("click", () => {
+["f-keyword", "f-region", "f-theme", "f-budget"].forEach(id => $("#" + id).value = "");
+renderCards();
+toast("已清除全部篩選");
+});
+
 
 /* ---------- Credits & init ---------- */
 const heroCredit = {name:"首頁主圖（花蓮東海岸）", source:commonsPage("WV_banner_Eastern_Taiwan_Coastline_in_Hualien_county.jpg")};
