@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後台管理儀表板｜島嶼行旅 Formosa Trip</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="島嶼行旅後台管理儀表板：用戶資料交叉分析、電子報訂閱者與儲存行程管理（本機示範資料，尚未連接後端）。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2314665a'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='%23faf6ee' font-family='serif' font-weight='bold'%3E島%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="admin-body">
+<a class="skip-link" href="#admin-main">跳到後台內容</a>
+
+<header class="site-header">
+  <a class="brand" href="index.html" aria-label="島嶼行旅首頁"><span class="brand-mark" aria-hidden="true">島</span><span>島嶼行旅<small>FORMOSA TRIP</small></span></a>
+  <nav aria-label="後台導覽">
+    <a href="index.html">回前台網站</a>
+    <a href="#admin-kpi">總覽</a>
+    <a href="#admin-charts">交叉分析</a>
+    <a href="#admin-users">用戶管理</a>
+    <a href="#admin-subs">訂閱者</a>
+    <a href="#admin-trips">儲存行程</a>
+  </nav>
+</header>
+
+<main id="admin-main" class="section section-dashboard admin-section">
+  <p class="eyebrow dark">ADMIN DASHBOARD</p>
+  <h2>後台管理儀表板</h2>
+  <p class="section-lead">以儀表板方式管理與交叉分析用戶資料：點選圖表分類即可篩選用戶表與 KPI，再點一次取消。</p>
+
+  <div class="admin-banner" role="note">
+    <strong>本機示範資料，尚未連接後端。</strong>
+    <span id="backend-status">目前用戶資料只存在這台瀏覽器的 localStorage（含植入的示範用戶），不會上傳伺服器，換裝置看不到。正式營運請依 README 串接 Supabase（Auth＋資料表＋RLS）。</span>
+  </div>
+
+  <!-- 示範登入閘門（非真正驗證） -->
+  <section id="admin-gate" class="dash-card admin-gate" aria-labelledby="gate-title">
+    <h3 id="gate-title">管理員登入（示範）</h3>
+    <p class="dash-note">此為示範閘門，沒有真正的帳號驗證，任何人都能進入；正式版將由 Supabase Auth 管理管理員登入與權限。</p>
+    <form id="gate-form">
+      <label>管理員帳號（示範，任意輸入）
+        <input type="text" id="gate-user" autocomplete="username" placeholder="admin">
+      </label>
+      <label>密碼（示範，任意輸入，勿填真密碼）
+        <input type="password" id="gate-pass" autocomplete="current-password" placeholder="••••••">
+      </label>
+      <button type="submit" class="btn btn-primary">進入示範後台</button>
+    </form>
+  </section>
+
+  <div id="admin-app" hidden>
+    <!-- 篩選狀態列 -->
+    <div class="dash-filterbar" aria-label="目前篩選條件">
+      <span class="dash-filterbar-label">交叉篩選</span>
+      <div class="dash-active-filters" id="admin-active-filters"><span class="dash-none">未套用篩選（顯示全部用戶）</span></div>
+      <button type="button" class="btn btn-outline btn-small" id="admin-clear-filters">清除全部篩選</button>
+    </div>
+
+    <!-- KPI -->
+    <div class="kpi-grid" id="admin-kpi" aria-label="用戶關鍵指標">
+      <div class="kpi-card"><span>總用戶（篩選後）</span><strong id="kpi-users">0</strong><small id="kpi-users-sub"></small></div>
+      <div class="kpi-card"><span>本月新增</span><strong id="kpi-new">0</strong><small>依註冊日期計算</small></div>
+      <div class="kpi-card"><span>電子報訂閱者</span><strong id="kpi-subs">0</strong><small>含前台訂閱表單</small></div>
+      <div class="kpi-card"><span>儲存行程數</span><strong id="kpi-trips">0</strong><small>篩選用戶的儲存行程合計</small></div>
+      <div class="kpi-card kpi-trip"><span>啟用中用戶比例</span><strong id="kpi-active">0%</strong><small id="kpi-active-sub"></small></div>
+    </div>
+
+    <!-- 圖表 -->
+    <div class="dash-grid" id="admin-charts">
+      <section class="dash-card" aria-labelledby="chart-month-title">
+        <h3 id="chart-month-title">每月註冊趨勢</h3>
+        <p class="dash-note">點月份長條篩選該月註冊用戶。</p>
+        <div class="bar-chart" id="chart-month"></div>
+      </section>
+      <section class="dash-card" aria-labelledby="chart-city-title">
+        <h3 id="chart-city-title">居住城市分布</h3>
+        <p class="dash-note">點城市長條篩選該城市用戶。</p>
+        <div class="bar-chart" id="chart-city"></div>
+      </section>
+      <section class="dash-card" aria-labelledby="chart-interest-title">
+        <h3 id="chart-interest-title">感興趣地區分布</h3>
+        <p class="dash-note">用戶最想去的台灣地區，點選篩選。</p>
+        <div class="bar-chart" id="chart-interest"></div>
+      </section>
+      <section class="dash-card" aria-labelledby="chart-status-title">
+        <h3 id="chart-status-title">用戶狀態分布</h3>
+        <p class="dash-note">啟用／停用比例，點選篩選。</p>
+        <div class="donut-wrap">
+          <svg id="chart-status-donut" class="donut-svg" viewBox="0 0 160 160" role="img" aria-label="用戶狀態分布圓環圖"></svg>
+          <div class="bar-chart donut-legend" id="chart-status"></div>
+        </div>
+      </section>
+      <section class="dash-card" aria-labelledby="chart-home-region-title">
+        <h3 id="chart-home-region-title">居住地區分布</h3>
+        <p class="dash-note">由居住城市歸類為北／中／南／東／離島，點選篩選城市群。</p>
+        <div class="bar-chart" id="chart-home-region"></div>
+      </section>
+      <section class="dash-card" aria-labelledby="admin-data-title">
+        <h3 id="admin-data-title">示範資料管理</h3>
+        <p class="dash-note">首次開啟自動植入示範用戶與訂閱者，方便查看儀表板效果。</p>
+        <div class="admin-data-actions">
+          <button type="button" class="btn btn-outline btn-small" id="btn-seed-reset">重置示範資料</button>
+          <button type="button" class="btn btn-danger-outline btn-small" id="btn-seed-clear">清除全部本機用戶資料</button>
+        </div>
+        <p class="dash-note" id="admin-data-note"></p>
+      </section>
+    </div>
+
+    <!-- 用戶管理 -->
+    <section class="dash-card dash-table-card" id="admin-users" aria-labelledby="users-title">
+      <h3 id="users-title">用戶資料管理</h3>
+      <div class="admin-toolbar">
+        <label class="admin-search">搜尋姓名或 email
+          <input type="search" id="user-search" placeholder="例如：小明或 example.com">
+        </label>
+        <button type="button" class="btn btn-primary btn-small" id="btn-user-add">＋ 新增用戶</button>
+        <button type="button" class="btn btn-outline btn-small" id="btn-export-csv">匯出 CSV（目前篩選）</button>
+      </div>
+
+      <form id="user-form" class="admin-form" hidden>
+        <h4 id="user-form-title">新增用戶</h4>
+        <input type="hidden" id="f-id">
+        <label>姓名<input type="text" id="f-name" required></label>
+        <label>Email<input type="email" id="f-email" required></label>
+        <label>居住城市
+          <select id="f-city"></select>
+        </label>
+        <label>感興趣地區
+          <select id="f-interest">
+            <option>北部</option><option>中部</option><option>南部</option><option>東部</option><option>離島</option>
+          </select>
+        </label>
+        <label>儲存行程數<input type="number" id="f-trips" min="0" max="999" value="0"></label>
+        <label>狀態
+          <select id="f-status"><option value="active">啟用</option><option value="disabled">停用</option></select>
+        </label>
+        <div class="admin-form-actions">
+          <button type="submit" class="btn btn-primary btn-small">儲存</button>
+          <button type="button" class="btn btn-outline btn-small" id="btn-form-cancel">取消</button>
+        </div>
+        <p class="admin-form-msg" id="user-form-msg" aria-live="polite"></p>
+      </form>
+
+      <div class="table-scroll">
+        <table class="dash-table" id="users-table">
+          <caption class="sr-only">用戶資料表，可點欄位標題排序，可編輯、刪除與切換啟用狀態</caption>
+          <thead><tr id="users-thead"></tr></thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+      <p class="dash-note" id="users-count" aria-live="polite"></p>
+    </section>
+
+    <!-- 訂閱者 -->
+    <section class="dash-card dash-table-card admin-block" id="admin-subs" aria-labelledby="subs-title">
+      <h3 id="subs-title">電子報訂閱者</h3>
+      <p class="dash-note">含前台電子報表單訂閱（formosa-trip-newsletter）與示範訂閱者，可刪除。</p>
+      <div class="table-scroll">
+        <table class="dash-table">
+          <caption class="sr-only">電子報訂閱者清單</caption>
+          <thead><tr><th scope="col">Email</th><th scope="col">來源</th><th scope="col">訂閱日期</th><th scope="col">操作</th></tr></thead>
+          <tbody id="subs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 儲存行程 -->
+    <section class="dash-card dash-table-card admin-block" id="admin-trips" aria-labelledby="trips-title">
+      <h3 id="trips-title">儲存行程（本機目前行程）</h3>
+      <p class="dash-note">讀取前台行程規劃器保存在本機的行程（formosa-trip-itinerary-v1）。正式版將改為查詢用戶在雲端儲存的行程。</p>
+      <div id="trip-summary"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div>
+      <p class="brand footer-brand"><span class="brand-mark" aria-hidden="true">島</span><span>島嶼行旅<small>FORMOSA TRIP</small></span></p>
+      <p>後台管理儀表板（本機示範資料，尚未連接後端）。</p>
+    </div>
+    <nav aria-label="頁尾導覽"><a href="index.html">前台網站</a><a href="index.html#dashboard">資料儀表板</a><a href="index.html#planner">行程規劃器</a></nav>
+  </div>
+  <p class="copyright">© <span id="year"></span> 島嶼行旅 Formosa Trip．後台示範資料僅存於本機瀏覽器。</p>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/admin.js"></script>
+</body>
+</html>
