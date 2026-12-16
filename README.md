@@ -1,0 +1,58 @@
+# 島嶼行旅 Formosa Trip — 台灣特色景點行程規劃網站
+
+一個適合網路行銷台灣特色景點、並讓使用者直接規劃台灣境內旅遊行程的純靜態網站。無需 build step，可直接部署到 GitHub Pages。
+
+## 功能
+
+- **行銷首頁**：Hero 真實大圖、為什麼來台灣、四季推薦、熱門主題快速篩選
+- **景點探索**：24 個真實台灣景點（北部 7、中部 4、南部 6、東部 3、離島 4），每張卡片含真實照片、地區、主題標籤、簡介、建議停留時間、預估花費（NT$ 區間）、最佳季節、交通方式
+- **篩選搜尋**：關鍵字＋地區＋主題＋預算可組合篩選
+- **行程規劃器**：1–7 天、景點加入指定天、每日移除／上下排序、每日與全程時間及預算自動加總、跨區順路提醒（離島混排、北南跨區、中東翻山、單日太滿）、4 套預設行程一鍵套用（台北 2 日、台中南投 3 日、台南高雄墾丁 3 日、花東 3 日）、清空、localStorage 自動保存、複製行程文字、列印／匯出 PDF（專用列印樣式）
+- **行銷元素**：SEO meta、Open Graph、JSON-LD、FAQ、電子報訂閱表單（前端驗證＋localStorage，示範性質，正式營運請串接電子報服務）
+- **其他**：RWD 手機版、無障礙（alt、aria-label、鍵盤操作、focus 樣式）、繁體中文介面
+
+## 檔案結構
+
+```
+.
+├── index.html
+├── assets/
+│   ├── css/style.css
+│   └── js/app.js        # 景點資料與全部互動邏輯
+├── .nojekyll            # 讓 GitHub Pages 直接提供靜態檔案
+└── README.md
+```
+
+## 圖片來源與授權
+
+景點照片皆為真實攝影作品，以遠端 URL 載入（不佔 repo 空間）：
+
+- 主要來自 **Wikimedia Commons**（`upload.wikimedia.org`，允許熱連結）。每張圖的來源檔案頁連結列在網站頁尾「圖片來源與授權」區塊；各檔案授權以其檔案頁標示為準（常見 CC BY / CC BY-SA），**商用前請依授權標示作者與授權條款**。
+- 十分瀑布照片來自 Smithsonian Magazine 文章頁（連結同列於頁尾），商用前請另行確認授權或更換為自有／已授權照片。
+
+新增或更換景點：編輯 `assets/js/app.js` 的 `ATTRACTIONS` 陣列（`img` 填圖片 URL、`source` 填來源／授權頁），卡片、篩選、規劃器與 credits 會自動更新。
+
+## 部署到 GitHub Pages
+
+1. 在 GitHub 建立一個 repository（例如 `taiwan-travel-site`）。
+2. 把本資料夾的檔案推上去：
+   ```bash
+   git init
+   git add .
+   git commit -m "島嶼行旅：台灣景點行程規劃網站"
+   git branch -M main
+   git remote add origin https://github.com/<你的帳號>/<repo 名稱>.git
+   git push -u origin main
+   ```
+3. 到 repo 的 **Settings → Pages**，Source 選 **Deploy from a branch**，Branch 選 `main` / `(root)`，儲存。
+4. 等待約 1 分鐘，網站會發布在 `https://<你的帳號>.github.io/<repo 名稱>/`。
+
+## 本地預覽
+
+直接用瀏覽器打開 `index.html`，或在資料夾內執行 `python3 -m http.server 8000` 後開啟 `http://localhost:8000`。
+
+## 注意
+
+- 景點花費為每人門票＋在地交通餐食的粗估（不含住宿、跨縣市交通、離島機票／船票），僅供規劃參考。
+- 景點開放狀況（天候、步道維護等）可能變動，出發前請查官方公告。
+- 使用者行程與電子報訂閱僅存在使用者瀏覽器的 localStorage，不會上傳。
