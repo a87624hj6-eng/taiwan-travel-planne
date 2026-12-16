@@ -122,11 +122,23 @@
         <div class="day-picker" role="group" aria-labelledby="days-label" id="day-picker"></div>
       </div>
       <div class="planner-actions">
+        <button type="button" class="btn btn-primary" id="btn-share">產生分享連結（線上顯示行程）</button>
         <button type="button" class="btn btn-outline" id="btn-copy">複製行程文字</button>
         <button type="button" class="btn btn-outline" id="btn-print">列印 / 匯出 PDF</button>
         <button type="button" class="btn btn-danger-outline" id="btn-clear">清空行程</button>
       </div>
     </div>
+
+    <div class="share-box" id="share-box" hidden>
+      <label for="share-url">行程分享連結（任何人點開就能在網頁上看到這份行程，不需下載）</label>
+      <div class="share-row">
+        <input type="text" id="share-url" readonly>
+        <button type="button" class="btn btn-primary btn-small" id="btn-copy-link">複製連結</button>
+        <a class="btn btn-outline btn-small" id="share-open" href="#" target="_blank" rel="noopener">開啟預覽</a>
+      </div>
+      <p class="summary-note">行程內容直接編碼在連結裡，不需帳號、不上傳伺服器；修改行程後請重新產生連結。</p>
+    </div>
+    <p class="shared-banner" id="shared-banner" hidden>這是透過分享連結開啟的行程，已顯示在下方規劃器，你可以直接修改成自己的版本。</p>
 
     <h3 class="preset-title">一鍵套用預設行程</h3>
     <div class="grid grid-4" id="presets"></div>
@@ -151,7 +163,7 @@
       <details><summary>行程規劃器的預算包含什麼？</summary><p>包含各景點門票、在地小交通與基本餐食的粗估區間，不含住宿、跨縣市交通（高鐵、台鐵、機票、船票）與購物。實際花費依季節與個人消費習慣而異。</p></details>
       <details><summary>離島（澎湖、綠島、蘭嶼、金門）要怎麼安排？</summary><p>離島建議至少停留 2 天 1 夜，並預留天候影響的彈性時間。澎湖、金門可搭飛機；綠島、蘭嶼以渡輪為主，旺季請提前訂票與住宿。</p></details>
       <details><summary>景點開放狀況會變嗎？</summary><p>會。天候、步道維護或地震後修復都可能影響開放（例如太魯閣部分步道）。出發前請查各景點官方網站或交通部觀光署公告，確認最新開放資訊。</p></details>
-      <details><summary>我的行程會被存在哪裡？</summary><p>只存在你自己瀏覽器的 localStorage，不會上傳到任何伺服器。換裝置或清除瀏覽器資料後行程會消失，建議用「複製行程文字」備份。</p></details>
+      <details><summary>我的行程會被存在哪裡？</summary><p>只存在你自己瀏覽器的 localStorage，不會上傳到任何伺服器。換裝置或清除瀏覽器資料後行程會消失，建議用「產生分享連結」把行程編進網址保存與分享，點開連結就能在網頁上顯示。</p></details>
     </div>
 
     <div class="newsletter">

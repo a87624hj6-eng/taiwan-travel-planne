@@ -45,7 +45,17 @@ const fmtHours = (h) => (Number.isInteger(h)? h: h.toFixed(1)) + " 小時";
 /* ---------- State ---------- */
 const STORAGE_KEY = "formosa-trip-itinerary-v1";
 let state = { days: 3, itinerary: [[], [], []]};
+let fromSharedLink = false;
 try {
+const tripParam = new URLSearchParams(location.search).get("trip");
+if (tripParam) {
+const days = tripParam.split("|").slice(0, 7).map(d => d.split(",").filter(id => byId[id]));
+if (days.length && days.some(d => d.length)) {
+state.days = days.length; state.itinerary = days; fromSharedLink = true;
+}
+}
+} catch (e) { /* 網址參數解析失敗時改用本機保存 */ }
+if (!fromSharedLink) try {
 const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
 if (saved && Array.isArray(saved.itinerary)) {
 state.days = Math.min(7, Math.max(1, saved.days || saved.itinerary.length || 3));
@@ -246,6 +256,40 @@ document.execCommand("copy"); ta.remove();
 toast("行程文字已複製，可貼到訊息或筆記分享");
 }
 });
+
+
+/* ---------- 分享連結：行程編碼進網址，點開即在網頁顯示 ---------- */
+function buildShareUrl() {
+const code = state.itinerary.map(ids => ids.join(",")).join("|");
+const url = new URL(location.href);
+url.search = ""; url.hash = "planner";
+url.searchParams.set("trip", code);
+return url.toString();
+}
+async function copyText(text, okMsg) {
+try { await navigator.clipboard.writeText(text); toast(okMsg); }
+catch (e) {
+const ta = document.createElement("textarea");
+ta.value = text; document.body.appendChild(ta); ta.select();
+document.execCommand("copy"); ta.remove(); toast(okMsg);
+}
+}
+$("#btn-share").addEventListener("click", async () => {
+if (!state.itinerary.some(d => d.length)) { toast("行程還是空的，先加入景點或套用預設行程"); return; }
+const link = buildShareUrl();
+$("#share-url").value = link;
+$("#share-open").href = link;
+$("#share-box").hidden = false;
+history.replaceState(null, "", link);
+await copyText(link, "分享連結已複製，傳給朋友點開就能在網頁上看到行程");
+$("#share-box").scrollIntoView({behavior:"smooth", block:"center"});
+});
+$("#btn-copy-link").addEventListener("click", () => copyText($("#share-url").value, "分享連結已複製"));
+if (fromSharedLink) {
+$("#shared-banner").hidden = false;
+save();
+setTimeout(() => $("#planner").scrollIntoView({behavior:"smooth", block:"start"}), 300);
+}
 
 /* ---------- Newsletter（示範） ---------- */
 $("#newsletter-form").addEventListener("submit", (e) => {
